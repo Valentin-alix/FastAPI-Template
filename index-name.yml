@@ -1,0 +1,410 @@
+id: index-name
+language: Python
+severity: error
+message: Name this index value_by_key (for example user_by_id).
+rule:
+  all:
+    - kind: assignment
+    - has:
+        field: left
+        any:
+          - kind: identifier
+          - pattern: self.$ATTR
+        not:
+          regex: '(^|\.)_?[a-zA-Z0-9_]+_by_[a-zA-Z0-9_]+$'
+    - has:
+        field: right
+        kind: dictionary_comprehension
+        has:
+          pattern:
+            context: '{$ITEM.$KEY: $ITEM}'
+            selector: pair
+---
+id: pyright-ignore
+language: Python
+severity: error
+message: Fix the type error instead of suppressing it.
+rule:
+  kind: comment
+  regex: '^#\s*pyright\s*:\s*ignore\b'
+---
+id: short-variable
+ignores:
+  - '**/*.pyi'
+language: Python
+severity: error
+message: Use a descriptive variable or parameter name.
+rule:
+  kind: identifier
+  regex: '^\p{L}$'
+  any:
+    - inside:
+        any:
+          - kind: parameters
+          - kind: lambda_parameters
+          - kind: typed_parameter
+          - kind: list_splat_pattern
+          - kind: dictionary_splat_pattern
+          - kind: pattern_list
+          - kind: tuple_pattern
+          - kind: list_pattern
+          - kind: as_pattern_target
+    - inside:
+        field: name
+        any:
+          - kind: default_parameter
+          - kind: typed_default_parameter
+    - inside:
+        field: left
+        any:
+          - kind: assignment
+          - kind: augmented_assignment
+          - kind: for_statement
+          - kind: for_in_clause
+        not:
+          regex: '=\s*(typing\.)?(TypeVar|TypeVarTuple|ParamSpec)\('
+    - inside:
+        kind: named_expression
+        field: name
+---
+id: repository-operation
+language: Python
+severity: error
+message: Name public repository operations get_, list_, exists_, insert_, update_, delete_ or count_ followed by their subject.
+files:
+  - "**/repository/**/*.py"
+rule:
+  kind: function_definition
+  has:
+    field: name
+    not:
+      regex: '^(_|(get|list|exists|insert|update|delete|count)_[a-z][a-z0-9_]*$)'
+---
+id: service-action
+language: Python
+severity: error
+message: Name a service action with a verb and subject (create_account).
+files: ["**/service/**/*.py"]
+rule:
+  kind: function_definition
+  has:
+    field: name
+    not:
+      regex: '^(main|__.*__|_?[a-z][a-z0-9]*_[a-z][a-z0-9_]*)$'
+---
+id: validation-operation
+language: Python
+severity: error
+message: Use validate_, parse_, iter_, is_, has_, can_ or should_ with a subject.
+files: ["**/validation/**/*.py"]
+rule:
+  kind: function_definition
+  has:
+    field: name
+    not:
+      regex: '^(__.*__|_?(validate|parse|iter|is|has|can|should)_[a-z][a-z0-9_]*)$'
+---
+id: boolean-check
+language: Python
+severity: error
+message: Use is_, has_, can_ or should_ for boolean checks.
+files: ["**/service/**/*.py", "**/validation/**/*.py"]
+rule:
+  kind: function_definition
+  all:
+    - has:
+        field: return_type
+        regex: '^bool$'
+    - has:
+        field: name
+        regex: '^_?(check|verify|validate|test)_'
+---
+id: iterator-name
+language: Python
+severity: error
+message: Prefix iterator producers with iter_.
+files: ["**/service/**/*.py", "**/validation/**/*.py"]
+rule:
+  kind: function_definition
+  all:
+    - has:
+        field: return_type
+        regex: '^(collections[.]abc[.]|typing[.])?(Async)?(Iterator|Generator)(\[|$)'
+    - has:
+        field: name
+        not:
+          regex: '^(_?iter_|__.*__$)'
+---
+id: mapped-field
+files: ["**/models/**/*.py"]
+language: Python
+severity: error
+message: Use Mapped[T] and mapped_column() for ORM fields.
+rule:
+  kind: assignment
+  has:
+    field: right
+    kind: call
+    has:
+      field: function
+      regex: '(^|\.)Column$'
+---
+id: mapped-annotation
+files: ["**/models/**/*.py"]
+language: Python
+severity: error
+message: Annotate mapped_column() with Mapped[T].
+rule:
+  kind: assignment
+  all:
+    - has:
+        field: right
+        kind: call
+        has:
+          field: function
+          regex: '(^|\.)mapped_column$'
+    - not:
+        has:
+          field: type
+          regex: '(^|\.)Mapped\['
+---
+id: table-name
+files: ["**/models/**/*.py"]
+language: Python
+severity: error
+message: Let Base derive the snake_case table name from the model class.
+rule:
+  pattern: __tablename__ = $NAME
+---
+id: scoped-write
+files: ["**/app/**/*.py"]
+language: Python
+severity: error
+message: Apply a nonempty where() on the same SQLAlchemy delete/update chain.
+rule:
+  kind: call
+  all:
+    - has:
+        field: function
+        regex: '^(sa\.|sqlalchemy\.|.*\.__table__\.)?(delete|update)$'
+    - not:
+        inside:
+          kind: call
+          all:
+            - has:
+                field: function
+                regex: '\.where$'
+            - has:
+                field: arguments
+                regex: '\(\s*[^\s)#]'
+          stopBy:
+            kind: argument_list
+---
+id: transaction-boundary
+files: ["**/app/**/*.py"]
+language: Python
+severity: error
+message: Use sessions.begin() in the service to manage transactions.
+rule:
+  kind: call
+  has:
+    field: function
+    regex: '\.(commit|rollback)$'
+---
+id: engine-location
+files: ["**/app/**/*.py"]
+ignores: ["**/models/base.py"]
+language: Python
+severity: error
+message: Configure engines and session factories in models/base.py.
+rule:
+  kind: call
+  has:
+    field: function
+    regex: '(^|\.)(create_engine|create_async_engine|sessionmaker|async_sessionmaker)$'
+---
+id: injected-session
+files: ["**/repository/**/*.py"]
+language: Python
+severity: error
+message: Receive the session from the service.
+rule:
+  kind: call
+  has:
+    field: function
+    regex: '(^|\.)(Session|AsyncSession|sessions|sessions\.begin|Session\.begin)$'
+---
+id: repository-sql
+files: ["**/app/service/**/*.py"]
+language: Python
+severity: error
+message: Move SQL statements and execution into repository/.
+rule:
+  kind: call
+  has:
+    field: function
+    regex: '^(sa\.|sqlalchemy\.)?(select|insert|delete|update|text)$|\.(execute|executemany|scalar|scalars|query|exec_driver_sql)$|^session\.(add|add_all|get|delete|merge|flush|refresh)$'
+---
+id: model-location
+files: ["**/app/**/*.py"]
+ignores: ["**/models/**/*.py"]
+language: Python
+severity: error
+message: Declare ORM mappings in models/.
+rule:
+  any:
+    - kind: class_definition
+      has:
+        field: superclasses
+        has:
+          regex: '(^|\.)(Base|DeclarativeBase)$'
+    - kind: call
+      has:
+        field: function
+        regex: '(^|\.)mapped_column$'
+---
+id: route-location
+files: ["**/app/**/*.py"]
+ignores: ["**/routes/**/*.py"]
+language: Python
+severity: error
+message: Define HTTP endpoints in routes/.
+rule:
+  kind: decorator
+  regex: '\.(get|put|post|patch|delete|head|options|api_route|websocket)\('
+---
+id: environment-location
+files: ["**/app/**/*.py"]
+ignores: ["**/app/config.py", "**/app/config/**/*.py"]
+language: Python
+severity: error
+message: Read environment variables in config.
+rule:
+  any:
+    - pattern: os.environ
+    - pattern: os.getenv
+    - kind: import_from_statement
+      regex: '^from os import .*\b(getenv|environ)\b'
+---
+id: fixture-location
+files: ["**/tests/**/*.py"]
+ignores: ["**/tests/fixtures/**/*.py", "**/conftest.py"]
+language: Python
+severity: error
+message: Define fixtures in tests/fixtures/ or conftest.py.
+rule:
+  kind: decorator
+  regex: '^@(pytest\.)?(yield_)?fixture\b'
+---
+id: no-test-sleep
+files: ["**/tests/**/*.py"]
+language: Python
+severity: error
+message: Synchronize tests explicitly instead of sleeping.
+rule:
+  any:
+    - pattern: time.sleep($$$ARGS)
+    - kind: import_from_statement
+      regex: '^from time import .*\bsleep\b'
+---
+id: independent-tests
+files: ["**/tests/**/*.py"]
+language: Python
+severity: error
+message: Share helpers in tests/fixtures/ instead of calling or importing tests.
+rule:
+  any:
+    - kind: call
+      has:
+        field: function
+        regex: '(^|\.)test_\w+$'
+    - kind: import_from_statement
+      regex: '^from [.\w]*\btest_\w+ import '
+    - kind: import_statement
+      regex: '^import [.\w]*\btest_\w+'
+---
+id: model-name
+files: ["**/models/**/*.py"]
+language: Python
+severity: error
+message: Name ORM classes in PascalCase without a Model suffix.
+rule:
+  kind: class_definition
+  all:
+    - has:
+        field: superclasses
+        has:
+          regex: '(^|\.)Base$'
+    - has:
+        field: name
+        any:
+          - regex: 'Model$'
+          - not:
+              regex: '^[A-Z][A-Za-z0-9]*$'
+---
+id: mapped-field-name
+files: ["**/models/**/*.py"]
+language: Python
+severity: error
+message: End datetime, date and foreign key field names with _at, _date and _id respectively.
+rule:
+  kind: assignment
+  any:
+    - all:
+        - has:
+            field: type
+            regex: 'Mapped\[(datetime\.)?datetime\b'
+        - has:
+            field: left
+            not:
+              regex: '_at$'
+    - all:
+        - has:
+            field: type
+            regex: 'Mapped\[(datetime\.)?date\b'
+        - has:
+            field: left
+            not:
+              regex: '_date$'
+    - all:
+        - has:
+            field: right
+            has:
+              kind: call
+              has:
+                field: function
+                regex: '(^|\.)ForeignKey$'
+              stopBy: end
+        - has:
+            field: left
+            not:
+              regex: '_id$'
+
+---
+id: orm-enum
+files: ["**/models/**/*.py"]
+language: Python
+severity: error
+message: Pass a Python enum to SQLAlchemy instead of listing string values.
+rule:
+  kind: call
+  all:
+    - has:
+        field: function
+        regex: '(^|\.)(Enum|SQLEnum)$'
+    - has:
+        field: arguments
+        has:
+          kind: string
+---
+id: integer-primary-key
+files: ["**/models/**/*.py"]
+language: Python
+severity: error
+message: Use an integer primary key for internal IDs. Document external ID exceptions in this rule.
+rule:
+  kind: assignment
+  all:
+    - regex: '^id\s*:\s*Mapped\['
+    - not:
+        regex: '^id\s*:\s*Mapped\[int\]'

@@ -1,0 +1,47 @@
+name: fastapi-template
+x-app: &app
+  build:
+    context: ..
+    dockerfile: cicd/Dockerfile
+  environment:
+    PGHOST: postgres
+    PGUSER: ${PGUSER:-postgres}
+    PGDATABASE: ${PGDATABASE:-postgres}
+    PGPASSWORD: ${PGPASSWORD:?Set PGPASSWORD in cicd/.env}
+    PGCONNECT_TIMEOUT: ${PGCONNECT_TIMEOUT:-3}
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${PGUSER:-postgres}
+      POSTGRES_PASSWORD: ${PGPASSWORD:?Set PGPASSWORD in cicd/.env}
+      POSTGRES_DB: ${PGDATABASE:-postgres}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  migrate:
+    <<: *app
+    command: ["alembic", "-c", "alembic/alembic.ini", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  api:
+    <<: *app
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      start_period: 5s
+      retries: 3
+volumes:
+  pgdata:

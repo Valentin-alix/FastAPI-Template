@@ -1,0 +1,31 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Local database and configuration
+*.sqlite3
+.env
+/data/
+
+# Development tools
+.pytest_cache/
+.hypothesis/
+.ruff_cache/
+.import_linter_cache/
+.testmondata*
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+node_modules/
+.env.*
+!.env.example
+/.agents/skills/fastapi

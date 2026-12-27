@@ -1,0 +1,259 @@
+[project]
+name = "fastapi-template"
+version = "0.1.0"
+requires-python = ">=3.15,<3.16"
+dependencies = [
+    "alembic>=1.20.1",
+    "fastapi>=0.168.3",
+    "psycopg[binary]>=3.3.11",
+    "python-dotenv>=1.2.5",
+    "sqlalchemy>=2.1.10",
+    "uvicorn>=0.58.0",
+]
+
+[tool.uv.build-backend]
+module-name = "app"
+
+[tool.fastapi]
+entrypoint = "app.main:app"
+
+[build-system]
+requires = ["uv_build>=0.12.9,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "vulture==2.16",
+    "ruff>=0.17.4",
+    "poethepoet>=0.44.0",
+    "coverage>=7.18",
+    "pytest-testmon>=2.4.2",
+    "pytest-xdist>=3.9.0",
+    "ty>=0.0.103",
+    "import-linter==2.18",
+    "ast-grep-cli==0.51.4",
+    "hypothesis>=6.177.3",
+    "pytest-socket>=0.8.1",
+    "httpx2>=2.18.2",
+    "docker>=7.2.0",
+    "filelock>=4.7.0",
+    "tenacity>=9.2.1",
+    "types-docker>=7.2.0.20261219",
+]
+
+[tool.poe.tasks]
+dev = "uvicorn app.main:app --reload"
+skills_sync = "uvx library-skills install --yes --skill fastapi"
+db_upgrade = "alembic -c alembic/alembic.ini upgrade head"
+db_check = "alembic -c alembic/alembic.ini check"
+db_revision = "alembic -c alembic/alembic.ini revision --autogenerate"
+db_current = "alembic -c alembic/alembic.ini current"
+dead_code = "vulture src --min-confidence 80"
+lint = "ruff check ."
+check_format = "ruff format --check ."
+format = "ruff format ."
+fix = [{ cmd = "ruff check --fix ." }, "format"]
+test = "pytest -n 4 --dist=worksteal"
+test_fast = "pytest --testmon"
+check_imports = "lint-imports"
+duplicates = { cmd = "npx --yes jscpd@5.4.4 src tests", executor = "simple" }
+check_naming = "ast-grep scan --rule index-name.yml src tests"
+check_fixtures = "python tests/check_fixtures.py"
+check = ["fix", "check_naming", "check_fixtures", "check_imports", "check_type"]
+verify = ["check", "test_fast"]
+verify_full = ["check", "dead_code", "duplicates", "test"]
+coverage = [
+    { cmd = "coverage run -m pytest tests" },
+    { cmd = "coverage report" },
+]
+check_type = "ty check"
+
+[tool.coverage.run]
+branch = true
+source = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--strict-config",
+    "--import-mode=importlib",
+    "-p",
+    "no:langsmith_plugin",
+]
+
+[tool.ty.environment]
+python-version = "3.15"
+
+[tool.ty.src]
+include = ["src", "tests"]
+exclude = [
+    "**/.venv",
+    "**/node_modules",
+    "**/__pycache__",
+    "**/.*",
+]
+
+[tool.ruff]
+target-version = "py315"
+exclude = [
+    "**/.venv",
+    "**/node_modules",
+    "**/__pycache__",
+    "**/.*",
+]
+line-length = 110
+
+[tool.ruff.lint]
+select = [
+    "ARG",
+    "BLE001",
+    "S110",
+    "S112",
+    "RET",
+    "SIM",
+    "PIE",
+    "PT",
+    "RUF100",
+    "PLR0913",
+    "PLR0911",
+    "E4",
+    "E7",
+    "E9",
+    "F",
+    "ANN",
+    "INP001",
+    "N804",
+    "N805",
+    "N806",
+    "N807",
+    "N811",
+    "N813",
+    "N816",
+    "N817",
+    "N818",
+    "N999",
+    "TID251",
+    "TID252",
+    "PLC0414",
+    "B",
+    "ASYNC",
+    "PERF",
+    "C901",
+    "PLR0912",
+    "PLR0915",
+    "RUF006",
+    "RUF013",
+    "RUF015",
+    "RUF016",
+    "RUF017",
+    "RUF019",
+    "RUF020",
+    "RUF024",
+    "RUF026",
+    "RUF032",
+]
+ignore = ["E402", "B010", "B019", "B905", "B911", "ASYNC109", "ASYNC110"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
+
+[tool.ruff.lint.pylint]
+max-branches = 15
+max-statements = 60
+
+[tool.ruff.lint.per-file-ignores]
+"alembic/**" = ["INP001"]
+"**/tests/**" = ["INP001", "ASYNC240"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"typing.TYPE_CHECKING".msg = "Move shared types to an independent module."
+"typing_extensions.TYPE_CHECKING".msg = "Move shared types to an independent module."
+
+[tool.importlinter]
+root_packages = ["app", "tests"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Application independent of tests and migrations"
+type = "forbidden"
+source_modules = ["app"]
+forbidden_modules = ["tests", "alembic"]
+
+[[tool.importlinter.contracts]]
+name = "Independent test suites share fixtures"
+type = "layers"
+containers = ["tests"]
+exhaustive = true
+layers = ["unit | integration | checks | check_fixtures", "fixtures"]
+
+[[tool.importlinter.contracts]]
+name = "No cycles between application modules"
+type = "acyclic_siblings"
+ancestors = ["app"]
+depth = 2
+
+[[tool.importlinter.contracts]]
+name = "Application layers"
+type = "layers"
+containers = ["app"]
+exhaustive = true
+layers = ["main", "routes", "service", "repository | validation", "models", "schemas | config | exceptions"]
+
+[[tool.importlinter.contracts]]
+name = "Main accesses application logic through routes"
+type = "forbidden"
+source_modules = ["app.main"]
+forbidden_modules = [
+    "app.service",
+    "app.repository",
+    "app.validation",
+    "app.schemas",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Routes access storage and validation through services"
+type = "forbidden"
+source_modules = ["app.routes"]
+forbidden_modules = ["app.repository", "app.validation"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Only main and routes use HTTP frameworks"
+type = "forbidden"
+source_modules = [
+    "app.service",
+    "app.repository",
+    "app.validation",
+    "app.schemas",
+    "app.models",
+    "app.config",
+    "app.exceptions",
+]
+forbidden_modules = ["fastapi", "starlette"]
+
+[[tool.importlinter.contracts]]
+name = "HTTP and payload layers do not use SQLAlchemy"
+type = "forbidden"
+source_modules = ["app.routes", "app.schemas", "app.validation"]
+forbidden_modules = ["sqlalchemy"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Only connection management may use psycopg directly"
+type = "forbidden"
+source_modules = ["app"]
+forbidden_modules = ["psycopg"]
+allow_indirect_imports = true
+ignored_imports = ["app.models.base -> psycopg"]
+unmatched_ignored_imports_alerting = "none"
