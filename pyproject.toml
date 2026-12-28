@@ -60,7 +60,9 @@ check_imports = "lint-imports"
 duplicates = { cmd = "npx --yes jscpd@5.4.4 src tests", executor = "simple" }
 check_naming = "ast-grep scan --rule index-name.yml src tests"
 check_fixtures = "python tests/check_fixtures.py"
-check = ["fix", "check_naming", "check_fixtures", "check_imports", "check_type"]
+check_static = ["check_naming", "check_fixtures", "check_imports", "check_type"]
+check = ["fix", "check_static"]
+verify_hook = ["lint", "check_format", "check_static", "test_fast"]
 verify = ["check", "test_fast"]
 verify_full = ["check", "dead_code", "duplicates", "test"]
 coverage = [
@@ -92,7 +94,7 @@ addopts = [
 python-version = "3.15"
 
 [tool.ty.src]
-include = ["src", "tests"]
+include = ["src", "tests", "scripts"]
 exclude = [
     "**/.venv",
     "**/node_modules",
